@@ -33,10 +33,43 @@ jobs:
             autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev automake
-          pip install --upgrade pip
-          pip install buildozer cython==0.29.34
+          python -m pip install --upgrade pip
+          python -m pip install buildozer cython==0.29.34
 
-      - name: Fix Android Build Tools Preview Selection
+      - name: Prepare Android SDK
+        run: |
+          set -e
+
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+
+          mkdir -p "$SDK/cmdline-tools"
+          mkdir -p "$SDK/tools/bin"
+
+          curl -fL \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+            -o /tmp/android-tools.zip
+
+          unzip -q /tmp/android-tools.zip -d "$SDK/cmdline-tools"
+          mv "$SDK/cmdline-tools/cmdline-tools" \
+             "$SDK/cmdline-tools/latest"
+
+          cat > "$SDK/tools/bin/sdkmanager" <<'EOF'
+          #!/usr/bin/env bash
+          exec "$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager" "$@"
+          EOF
+
+          chmod +x "$SDK/tools/bin/sdkmanager"
+
+          yes | "$SDK/tools/bin/sdkmanager" \
+            --sdk_root="$SDK" --licenses
+
+          "$SDK/tools/bin/sdkmanager" \
+            --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;37.0.0"
+
+      - name: Fix Build Tools Preview Selection
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -61,15 +94,19 @@ jobs:
 
           if count != 1:
               raise SystemExit(
-                  "Buildozer Build Tools qatori topilmadi. Build bekor qilindi."
+                  "Buildozer Build Tools qatori topilmadi"
               )
 
           path.write_text(updated)
-          print("SUCCESS: Preview versions excluded")
+          print("Preview versions successfully excluded")
           PY
 
       - name: Build SAMAN HUB APK
         run: buildozer -v android debug
+
+      - name: Check APK
+        run: |
+          ls -lh bin/*.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
