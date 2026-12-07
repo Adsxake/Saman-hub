@@ -36,28 +36,36 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython==0.29.34
 
-      - name: Skip Android Build Tools Preview Versions
+      - name: Fix Android Build Tools Preview Selection
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           import buildozer.targets.android as android
 
           path = Path(android.__file__)
           source = path.read_text()
 
-          old = """            version = package_name.split(';')[1]
-                      build_tools_versions.append(parse(version))"""
+          pattern = re.compile(
+              r"(?m)^([ \t]*)build_tools_versions\.append\(parse\(version\)\)[ \t]*$"
+          )
 
-          new = """            version = parse(package_name.split(';')[1])
-                      if version.is_prerelease:
-                          continue
-                      build_tools_versions.append(version)"""
+          def replace(match):
+              indent = match.group(1)
+              return (
+                  f"{indent}if not parse(version).is_prerelease:\n"
+                  f"{indent}    build_tools_versions.append(parse(version))"
+              )
 
-          if old not in source:
-              raise SystemExit("Buildozer source pattern not found")
+          updated, count = pattern.subn(replace, source, count=1)
 
-          path.write_text(source.replace(old, new, 1))
-          print("Preview versions disabled successfully")
+          if count != 1:
+              raise SystemExit(
+                  "Buildozer Build Tools qatori topilmadi. Build bekor qilindi."
+              )
+
+          path.write_text(updated)
+          print("SUCCESS: Preview versions excluded")
           PY
 
       - name: Build SAMAN HUB APK
