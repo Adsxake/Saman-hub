@@ -1,3 +1,4 @@
+
 name: Build SAMAN HUB APK
 
 on:
@@ -35,8 +36,9 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython==0.29.34
 
-      - name: Build APK
-        run: buildozer -v android debug
+      - name: Build SAMAN HUB APK
+        run: |
+          yes | buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
