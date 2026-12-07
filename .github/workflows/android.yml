@@ -36,9 +36,32 @@ jobs:
           pip install --upgrade pip
           pip install buildozer cython==0.29.34
 
-      - name: Build SAMAN HUB APK
+      - name: Skip Android Build Tools Preview Versions
         run: |
-          yes | buildozer -v android debug
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android
+
+          path = Path(android.__file__)
+          source = path.read_text()
+
+          old = """            version = package_name.split(';')[1]
+                      build_tools_versions.append(parse(version))"""
+
+          new = """            version = parse(package_name.split(';')[1])
+                      if version.is_prerelease:
+                          continue
+                      build_tools_versions.append(version)"""
+
+          if old not in source:
+              raise SystemExit("Buildozer source pattern not found")
+
+          path.write_text(source.replace(old, new, 1))
+          print("Preview versions disabled successfully")
+          PY
+
+      - name: Build SAMAN HUB APK
+        run: buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
